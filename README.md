@@ -105,3 +105,11 @@ preview->openPdf(pdfPath);
 | Linux 启动失败 | 检查桌面会话、`DISPLAY`、系统库及 .NET 单文件解包目录的写入权限 |
 | Linux 找不到打印机 | 先用 `lpstat -e` 检查系统是否列出 CUPS 打印机 |
 
+## 运行效果展示
+
+### Windows x64
+
+![win-x86](/images/win-x86.png)
+
+
+
