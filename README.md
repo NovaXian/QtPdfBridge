@@ -1,5 +1,5 @@
 # Qt 内嵌 PDF 预览示例
-![alt text](7579f4f447ea4844939ef9cedaf03d0f.png)
+
 在 Qt Widgets 的 `ViewPage` 中打开本地 PDF。Qt 根据操作系统和编译架构启动 `Libs/pdfView` 下的 Avalonia 预览器，把预览窗口嵌进当前页面。鼠标滚轮翻页、`Ctrl + 滚轮` 缩放和打印都由 `PreView` 处理。
 
 ## 支持的平台
@@ -104,5 +104,4 @@ preview->openPdf(pdfPath);
 | Linux 提示 `Exec format error` | 对照 `uname -m` 和 `file PreView` 的架构，ARM64 机器应使用 `linux-arm64-single` 下的程序 |
 | Linux 启动失败 | 检查桌面会话、`DISPLAY`、系统库及 .NET 单文件解包目录的写入权限 |
 | Linux 找不到打印机 | 先用 `lpstat -e` 检查系统是否列出 CUPS 打印机 |
-
 
