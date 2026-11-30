@@ -1,115 +1,116 @@
-# Qt 内嵌 PDF 预览示例
+# Qt Embedded PDF Viewer Example
 
-在 Qt Widgets 的 `ViewPage` 中打开本地 PDF。Qt 根据操作系统和编译架构启动 `Libs/pdfView` 下的 Avalonia 预览器，把预览窗口嵌进当前页面。鼠标滚轮翻页、`Ctrl + 滚轮` 缩放和打印都由 `PreView` 处理。
+Open a local PDF file inside the Qt Widgets `ViewPage`. Qt detects the operating system and target architecture, then launches the Avalonia viewer under `Libs/pdfView` and embeds its window in the current page. PDF scrolling, `Ctrl` + mouse-wheel zooming, and printing are handled by `PreView`.
 
-## 支持的平台
+## Supported Platforms
 
-| Qt 目标平台 | 相对于 Qt 可执行文件的预览器路径 | 内嵌方式 |
+| Qt Target Platform | Viewer Path Relative to the Qt Executable | Embedding Method |
 | --- | --- | --- |
-| Windows x64 | `Libs/pdfView/win-x64-single/PreView.exe` | 根据进程 ID 查找 `HWND`，用 Win32 `SetParent` 放入 Qt 控件 |
-| Linux x64（`x86_64`） | `Libs/pdfView/linux-x64-single/PreView` | 读取预览器输出的 X11 窗口 ID，用 Qt 容器嵌入 |
-| Linux ARM64（`aarch64`） | `Libs/pdfView/linux-arm64-single/PreView` | 与 Linux x64 使用同一套 X11 代码，预览器使用 ARM64 编译版本 |
+| Windows x64 | `Libs/pdfView/win-x64-single/PreView.exe` | Finds the viewer window `HWND` by process ID and embeds it in the Qt widget using Win32 `SetParent`. |
+| Linux x64 (`x86_64`) | `Libs/pdfView/linux-x64-single/PreView` | Reads the X11 window ID output by the viewer and embeds the window in a Qt container. |
+| Linux ARM64 (`aarch64`) | `Libs/pdfView/linux-arm64-single/PreView` | Uses the same X11 integration code as Linux x64, with an ARM64 build of the viewer. |
 
-Linux 内嵌要求 Qt 运行在 `xcb` 上。在 Wayland 桌面中，已启用 XWayland 且 `DISPLAY` 有值时，可以用 `QT_QPA_PLATFORM=xcb` 启动。本示例使用 Qt 的窗口容器接管 Linux 原生窗口。 [Qt 窗口容器文档](https://doc.qt.io/qt-6/qwidget.html#createWindowContainer)
+On Linux, embedding requires Qt to run with the `xcb` platform plugin. In a Wayland desktop session, XWayland can be used when it is enabled and `DISPLAY` is set; launch the application with `QT_QPA_PLATFORM=xcb`. This example uses Qt's window container to host the native window. See the [Qt window container documentation](https://doc.qt.io/qt-6/qwidget.html#createWindowContainer).
 
-## 在 C++ 中怎么调用
+## How to Call It from C++
 
-### 1. 在 ViewPage 中打开已知路径
+### 1. Open a PDF at a Known Path from ViewPage
 
-[viewpage.cpp](viewpage.cpp) 的“打开 PDF”按钮已经接好了这个入口。证书或原始记录生成完成后，也可以直接把生成路径传给 `ViewPage::openPdf()`。
+The **Open PDF** button in [viewpage.cpp](viewpage.cpp) is already connected to this entry point. After generating a certificate or an original record, you can also pass the generated file path directly to `ViewPage::openPdf()`.
 
 ```cpp
-// ViewPage 的成员函数中，pdfPath 可以是刚导出的证书路径。
+// Call this from a ViewPage member function. pdfPath can be the path
+// of a certificate that has just been exported.
 openPdf(pdfPath);
 
-// Windows 绝对路径示例。C++ 字符串可以直接使用正斜杠。
-openPdf(QStringLiteral("D:/PDF/检定证书.pdf"));
+// Windows absolute path example. Forward slashes can be used in C++ strings.
+openPdf(QStringLiteral("D:/PDF/Calibration_Certificate.pdf"));
 
-// Linux x64 和 ARM64 使用相同的调用方式。
-openPdf(QStringLiteral("/home/user/PDF/检定证书.pdf"));
+// Linux x64 and ARM64 use the same calling convention.
+openPdf(QStringLiteral("/home/user/PDF/Calibration_Certificate.pdf"));
 ```
 
-`ViewPage::openPdf()` 会调用 `ui->preview->openPdf(pdfPath)`。路径按单独的进程参数传递，含空格或中文的文件名无需在 C++ 中额外加引号。从后台线程生成文件时，请在 Qt 界面线程中调用预览。
+`ViewPage::openPdf()` calls `ui->preview->openPdf(pdfPath)`. The path is passed as a separate process argument, so filenames containing spaces or non-ASCII characters do not need extra quotation marks in C++. If the file is generated on a background thread, call the preview method from the Qt GUI thread.
 
-### 2. 启动后自动打开默认 PDF
+### 2. Automatically Open a Default PDF at Startup
 
-[main.cpp](main.cpp) 已经包含自动打开示例。把 `preview.pdf` 放到 `pdfViewQT.exe` 或 `pdfViewQT` 的旁边，运行时不用点按钮。
+[main.cpp](main.cpp) includes an example that opens a PDF automatically. Place `preview.pdf` next to `pdfViewQT.exe` or the `pdfViewQT` executable. The PDF opens when the application starts, without requiring a button click.
 
 ```cpp
-// main.cpp 中选择其中一种写法。
+// Choose one of the following options in main.cpp.
 const QString defaultPdfPath = QStringLiteral("preview.pdf");
-// const QString defaultPdfPath = QStringLiteral("D:/PDF/检定证书.pdf");
-// const QString defaultPdfPath = QStringLiteral("/home/user/PDF/检定证书.pdf");
+// const QString defaultPdfPath = QStringLiteral("D:/PDF/Calibration_Certificate.pdf");
+// const QString defaultPdfPath = QStringLiteral("/home/user/PDF/Calibration_Certificate.pdf");
 // const QString defaultPdfPath = QString();
 ```
 
-默认路径可以是绝对路径，也可以是相对于 **Qt 可执行文件目录** 的路径。默认文件存在时，窗口显示后自动预览。默认路径留空或文件不存在时，页面等待手动选择。
+The default path can be absolute or relative to the **Qt executable directory**. If the default file exists, it opens automatically after the window is displayed. If the path is empty or the file does not exist, the page waits for the user to select a file.
 
-启动时可以用命令行覆盖默认路径。命令行的相对路径以启动命令所在的**工作目录**为准。
+You can override the default path at startup by passing a command-line argument. A relative command-line path is resolved against the **working directory** from which the application was launched.
 
 ```powershell
 # Windows PowerShell
-.\pdfViewQT.exe "D:\PDF\检定证书.pdf"
+.\pdfViewQT.exe "D:\PDF\Calibration_Certificate.pdf"
 ```
 
 ```bash
-# Linux x64 或 ARM64
-./pdfViewQT "/home/user/PDF/检定证书.pdf"
+# Linux x64 or ARM64
+./pdfViewQT "/home/user/PDF/Calibration_Certificate.pdf"
 ```
 
-### 3. 嵌入自己的 QWidget 页面
+### 3. Embed the Viewer in Your Own QWidget Page
 
-把 [pdfpreviewwidget.h](pdfpreviewwidget.h) 和 [pdfpreviewwidget.cpp](pdfpreviewwidget.cpp) 加入自己的 Qt Widgets 项目。Windows 的 qmake 项目增加 `win32: LIBS += -luser32`。然后把 `PdfPreviewWidget` 加到已有页面的布局里。
+Add [pdfpreviewwidget.h](pdfpreviewwidget.h) and [pdfpreviewwidget.cpp](pdfpreviewwidget.cpp) to your Qt Widgets project. For a Windows qmake project, add `win32: LIBS += -luser32`. Then add `PdfPreviewWidget` to the layout of an existing page.
 
 ```cpp
 #include "pdfpreviewwidget.h"
 #include <QVBoxLayout>
 
-// ui->viewPage 是当前项目中用于显示 PDF 的 QWidget。
-// 如果 Designer 已给页面设置布局，直接使用 ui->viewPage->layout()。
+// ui->viewPage is the QWidget used to display the PDF in your application.
+// If Qt Designer has already assigned a layout to the page, use
+// ui->viewPage->layout() directly.
 auto *layout = new QVBoxLayout(ui->viewPage);
 auto *preview = new PdfPreviewWidget(ui->viewPage);
 layout->addWidget(preview);
 
-// 在页面显示后，用业务代码已拿到的本地路径打开 PDF。
+// Open a PDF using a local path obtained by your application logic.
 preview->openPdf(pdfPath);
 
-// 返回列表或切换到无需预览的页面时调用。
+// Call this when returning to a list or switching to a page
+// that does not need the PDF preview.
 // preview->closePreview();
 ```
 
-窗口运行期间，`openPdf()` 会先关闭旧预览，再打开新文件。`closePreview()` 异步关闭预览进程，销毁控件时也会清理进程。缺少预览器、启动失败或当前环境无法内嵌时，程序会通过 `QDesktopServices::openUrl(QUrl::fromLocalFile(...))` 请求系统默认 PDF 程序打开文件。
+While the application is running, `openPdf()` closes the previous preview before opening a new file. `closePreview()` closes the viewer process asynchronously, and the process is also cleaned up when the widget is destroyed. If the viewer is missing, fails to start, or cannot be embedded in the current environment, the application asks the system's default PDF application to open the file through `QDesktopServices::openUrl(QUrl::fromLocalFile(...))`.
 
-## 构建和运行
+## Build and Run
 
-需要 Qt Widgets 桌面套件和 qmake。用 Qt Creator 打开 `pdfViewQT.pro`，选择对应架构的套件，然后构建并运行。qmake 在运行时文件已准备好的情况下，会把当前平台的预览器复制到 `bin/debug` 或 `bin/release` 下的同名 `Libs/pdfView` 子目录。事后才加入预览器时，请重新运行 qmake 再构建。
+A Qt Widgets desktop kit and qmake are required. Open `pdfViewQT.pro` in Qt Creator, select a kit for the target architecture, then build and run the project. If the runtime viewer files are already present, qmake copies the viewer for the current platform into the corresponding `Libs/pdfView` subdirectory under `bin/debug` or `bin/release`. If you add the viewer files afterward, run qmake again before building.
 
-已有 `PreView` 发布包时，解压后把对应程序放入上表的源码子目录即可。需要自己构建时，使用 `Libs/pdfView/src/PreView.csproj` 和 .NET 8 SDK。下面的 `dotnet publish` 命令生成自包含单文件；运行生成的预览器时，目标机需要相应的系统库。 [.NET 单文件发布文档](https://learn.microsoft.com/dotnet/core/deploying/single-file/overview)
+If you already have a published `PreView` package, extract it and place the corresponding executable in the source subdirectory listed in the table above. To build the viewer yourself, use `Libs/pdfView/src/PreView.csproj` with the .NET 8 SDK. The following `dotnet publish` commands produce self-contained, single-file applications. The target machine still needs the required system libraries. See the [.NET single-file deployment documentation](https://learn.microsoft.com/dotnet/core/deploying/single-file/overview).
 
-下面的命令均从含 `pdfViewQT.pro` 的目录执行。
+Run all commands below from the directory containing `pdfViewQT.pro`.
 
+### Window Embedding and Process Lifecycle by Platform
 
-### 平台间的窗口与进程生命周期
+- **Windows x64:** `QProcess` starts `PreView.exe` asynchronously. Qt enumerates visible top-level windows by process ID. When the Qt container is resized, the child window size is updated in native pixels. When closing, Qt sends `WM_CLOSE` to the child window.
+- **Linux x64 / ARM64:** The viewer is launched with `<PDF path> --qt-embed`. It writes a line in the format `PREVIEW_WINDOW <decimal XID>` to standard output. Qt then calls `QWindow::fromWinId()` and `QWidget::createWindowContainer()`. When closing, Qt closes the viewer's input pipe; the viewer exits after receiving EOF.
+- Qt waits up to 20 seconds for the embedded window. If the process has not exited 3 seconds after a close request, Qt terminates it.
 
-- **Windows x64** 使用 `QProcess` 异步启动 `PreView.exe`，按 PID 枚举可见主窗口。在 Qt 区域大小变化时，用原生像素更新子窗口尺寸，关闭时给子窗口发送 `WM_CLOSE`。
-- **Linux x64 / ARM64** 启动参数为 `<PDF路径> --qt-embed`。预览器在标准输出返回一行 `PREVIEW_WINDOW <十进制 XID>`，Qt 调用 `QWindow::fromWinId()` 和 `QWidget::createWindowContainer()`。关闭时由 Qt 关闭输入管道，预览器收到 EOF 后退出。
-- 等待内嵌窗口最多 20 秒。页面上的关闭请求发出 3 秒后进程仍未退出时，Qt 会终止该进程。
+### Troubleshooting
 
-### 常见问题
-
-| 现象 | 检查方法 |
+| Symptom | What to Check |
 | --- | --- |
-| PDF 在系统阅读器里打开 | 查看状态栏中的原因，检查 Qt 程序旁的 `Libs/pdfView` 目录、运行权限和 Linux `xcb` 插件 |
-| Linux 提示 `Permission denied` | 对生成目录和运行目录中对应的 `PreView` 检查 `ls -l`，需要时执行 `chmod +x PreView` |
-| Linux 提示 `Exec format error` | 对照 `uname -m` 和 `file PreView` 的架构，ARM64 机器应使用 `linux-arm64-single` 下的程序 |
-| Linux 启动失败 | 检查桌面会话、`DISPLAY`、系统库及 .NET 单文件解包目录的写入权限 |
-| Linux 找不到打印机 | 先用 `lpstat -e` 检查系统是否列出 CUPS 打印机 |
+| The PDF opens in the system viewer instead of being embedded | Check the reason shown in the status bar. Verify the `Libs/pdfView` directory next to the Qt application, execution permissions, and the Linux `xcb` plugin. |
+| Linux reports `Permission denied` | Run `ls -l` on the `PreView` executable in both the build output directory and runtime directory. If necessary, run `chmod +x PreView`. |
+| Linux reports `Exec format error` | Compare `uname -m` with the architecture reported by `file PreView`. ARM64 machines must use the executable from `linux-arm64-single`. |
+| The viewer fails to start on Linux | Check the desktop session, `DISPLAY`, system libraries, and write permissions for the .NET single-file extraction directory. |
+| No printers are found on Linux | Run `lpstat -e` to check whether CUPS can see any printers. |
 
-## 运行效果展示
+## Screenshots
 
 ### Windows x64
 
-![win-x86](/images/win-x86.png)
-
-
-
+<p align="center">
+  <img src="images/win-x86.png" width="90%" alt="QtPdfBridge running on Windows x64">
+</p>
